@@ -306,6 +306,9 @@ fun JobsQueueScreen(
 @Composable
 fun GlobalSearchScreen(
     recentFiles: List<RecentFileEntity>,
+    hasAllFilesAccess: Boolean = false,
+    deviceFiles: List<com.example.engine.FileEntryItem> = emptyList(),
+    onQueryDeviceFiles: (String) -> Unit = {},
     onOpenRecent: (Uri) -> Unit,
     onSelectDepartment: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -326,6 +329,11 @@ fun GlobalSearchScreen(
         if (q.isEmpty()) recentFiles.take(5)
         else recentFiles.filter { it.displayName.lowercase().contains(q) || it.extension.lowercase().contains(q) }
     }
+    val matchedDeviceFiles = remember(q, deviceFiles) {
+        if (!hasAllFilesAccess) emptyList()
+        else if (q.isEmpty()) deviceFiles.take(8)
+        else deviceFiles.filter { it.name.lowercase().contains(q) || it.documentId.lowercase().contains(q) }.take(40)
+    }
 
     Column(
         modifier = modifier.fillMaxSize().widthIn(max = 900.dp).padding(horizontal = 16.dp)
@@ -333,14 +341,28 @@ fun GlobalSearchScreen(
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = query,
-            onValueChange = { query = it },
-            placeholder = { Text("Search files, formats, extensions, MIME types...") },
+            onValueChange = {
+                query = it
+                if (hasAllFilesAccess) onQueryDeviceFiles(it)
+            },
+            placeholder = { Text(if (hasAllFilesAccess) "Search ALL device files, formats & MIME types..." else "Search files, formats, extensions, MIME types...") },
             leadingIcon = { Icon(Icons.Outlined.Search, null) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(12.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+            if (matchedDeviceFiles.isNotEmpty()) {
+                item { MemphisSectionHeader("Device Files (${matchedDeviceFiles.size})") }
+                items(matchedDeviceFiles, key = { "dev_${it.uriString}" }) { file ->
+                    MemphisCard(containerColor = tokens.yellowSoft, onClick = { onOpenRecent(Uri.parse(file.uriString)) }) {
+                        Column {
+                            Text(file.name, style = MaterialTheme.typography.titleSmall, color = tokens.ink)
+                            Text(file.documentId, style = MaterialTheme.typography.bodySmall, color = tokens.mutedText, maxLines = 1)
+                        }
+                    }
+                }
+            }
             if (matchedRecents.isNotEmpty()) {
                 item { MemphisSectionHeader("Recent Files") }
                 items(matchedRecents, key = { it.uriString }) { r ->

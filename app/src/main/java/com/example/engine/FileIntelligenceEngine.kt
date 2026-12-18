@@ -55,8 +55,20 @@ object FileIntelligenceEngine {
                 }
             }
 
-            val reportedMime = resolver.getType(uri) ?: "application/octet-stream"
+            if (uri.scheme == "file" && !uri.path.isNullOrBlank()) {
+                val f = File(uri.path!!)
+                if (f.exists()) {
+                    displayName = f.name
+                    sizeBytes = f.length()
+                    lastModified = f.lastModified()
+                }
+            }
+
+            val rawMime = resolver.getType(uri)
             val extension = displayName.substringAfterLast('.', "").lowercase()
+            val reportedMime = rawMime?.takeIf { it.isNotBlank() }
+                ?: android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+                ?: "application/octet-stream"
 
             // Read header bytes for magic detection, hex preview, strings & text preview
             val headerBytes = ByteArrayOutputStream()

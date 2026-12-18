@@ -1,7 +1,10 @@
 package com.example
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -26,16 +30,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Transform
 import androidx.compose.material.icons.outlined.Workspaces
 import androidx.compose.material3.DrawerValue
@@ -61,6 +68,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -71,28 +79,42 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.local.PlayerPreferencesStore
+import com.example.data.local.PlayerStylePrefs
 import com.example.data.model.DefaultViewMode
 import com.example.data.model.UserPreferences
 import com.example.data.repository.attemptAutoSignIn
 import com.example.data.repository.signOut
+import com.example.engine.DeviceFileEngine
+import com.example.engine.FileEntryItem
+import com.example.media.MediaPlaybackController
+import com.example.ui.components.MiniPlayerBar
 import com.example.ui.components.UserAvatarDot
 import com.example.ui.navigation.PrimaryTab
 import com.example.ui.navigation.StudioRoutes
 import com.example.ui.screens.AiAssistantScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CategoriesScreen
+import com.example.ui.screens.CleanFileReaderScreen
 import com.example.ui.screens.ConverterScreen
-import com.example.ui.screens.FilesScreen
+import com.example.ui.screens.FileManagerScreen
 import com.example.ui.screens.GlobalSearchScreen
 import com.example.ui.screens.HelpAboutScreen
-import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.JobsQueueScreen
 import com.example.ui.screens.MoreHubScreen
+import com.example.ui.screens.PdfReaderScreen
+import com.example.ui.screens.PhotoGalleryScreen
 import com.example.ui.screens.PlayerScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.StorageAnalyzerScreen
+import com.example.ui.screens.ToolsHubScreen
 import com.example.ui.screens.ViewerInspectorScreen
 import com.example.ui.screens.WorkspacesScreen
 import com.example.ui.theme.FileStudioTheme
@@ -116,12 +138,16 @@ class MainActivity : ComponentActivity() {
 
         // STEP 1: Configure App Check with launch intent before any UI or Firebase operations
         configureAppCheck(this, intent)
+        MediaPlaybackController.ensureContext(this)
 
         enableEdgeToEdge()
         handleViewIntent(intent)
 
         setContent {
-            FileStudioRoot(incomingUri = incomingUriState.value, onConsumeIncomingUri = { incomingUriState.value = null })
+            FileStudioRoot(
+                incomingUri = incomingUriState.value,
+                onConsumeIncomingUri = { incomingUriState.value = null }
+            )
         }
     }
 
@@ -200,6 +226,7 @@ private fun FileStudioRoot(
                     incomingUri = incomingUri,
                     onConsumeIncomingUri = onConsumeIncomingUri,
                     onSignOut = {
+                        MediaPlaybackController.stopAndClear(context)
                         signOut(credentialManager, scope) {
                             currentUser = null
                         }
@@ -222,23 +249,86 @@ private fun FileStudioAppShell(
     onSignOut: () -> Unit
 ) {
     val tokens = LocalStudioTokens.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val snackbarHostState = remember { SnackbarHostState() }
+    val playerPrefsStore = remember(context) { PlayerPreferencesStore(context) }
+    val playerStylePrefs by playerPrefsStore.prefsFlow.collectAsStateWithLifecycle(initialValue = PlayerStylePrefs())
 
-    var currentRoute by remember { mutableStateOf(StudioRoutes.HOME) }
-    var previousRoute by remember { mutableStateOf(StudioRoutes.HOME) }
+    // Default landing screen: File Manager browser first!
+    var currentRoute by remember { mutableStateOf(StudioRoutes.FILES) }
+    var previousRoute by remember { mutableStateOf(StudioRoutes.FILES) }
 
+    var galleryEntries by remember { mutableStateOf<List<FileEntryItem>>(emptyList()) }
+    var galleryInitialIndex by remember { mutableIntStateOf(0) }
+    var activePdfUri by remember { mutableStateOf<Uri?>(null) }
+    var activePdfTitle by remember { mutableStateOf("") }
+
+    val primaryRoutes = remember { PrimaryTab.entries.map { it.route } }
     val navigateTo: (String) -> Unit = { route ->
         if (route != currentRoute) {
-            if (currentRoute in PrimaryTab.entries.map { it.route }) {
+            if (currentRoute in primaryRoutes) {
                 previousRoute = currentRoute
             }
             currentRoute = route
         }
     }
 
+    val hasAllFilesAccess by mainViewModel.hasAllFilesAccess.collectAsStateWithLifecycle()
+    val quickFolders by mainViewModel.quickFolders.collectAsStateWithLifecycle()
+    val deviceSearchQuery by mainViewModel.deviceSearchQuery.collectAsStateWithLifecycle()
+    val deviceFiles by mainViewModel.deviceFiles.collectAsStateWithLifecycle()
+    val isLoadingDeviceFiles by mainViewModel.isLoadingDeviceFiles.collectAsStateWithLifecycle()
+    val showHiddenFiles by mainViewModel.showHiddenFiles.collectAsStateWithLifecycle()
+
     val recentFiles by mainViewModel.recentFiles.collectAsStateWithLifecycle()
+    val savedRoots by mainViewModel.savedRoots.collectAsStateWithLifecycle()
+    val breadcrumbs by mainViewModel.breadcrumbs.collectAsStateWithLifecycle()
+    val folderEntries by mainViewModel.folderEntries.collectAsStateWithLifecycle()
+    val isLoadingFolder by mainViewModel.isLoadingFolder.collectAsStateWithLifecycle()
+    val folderError by mainViewModel.folderError.collectAsStateWithLifecycle()
+    val sortMode by mainViewModel.sortMode.collectAsStateWithLifecycle()
+    val smartCategory by mainViewModel.smartCategory.collectAsStateWithLifecycle()
+    val selectedUris by mainViewModel.selectedUris.collectAsStateWithLifecycle()
+    val storageStats by mainViewModel.storageStats.collectAsStateWithLifecycle()
+    val scanState by mainViewModel.scanState.collectAsStateWithLifecycle()
+
+    // Re-check All Files Access automatically when returning from Android Settings
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                mainViewModel.refreshAllFilesAccess()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val legacyStoragePermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        mainViewModel.refreshAllFilesAccess()
+    }
+
+    val requestAllFilesAccess: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching {
+                context.startActivity(DeviceFileEngine.buildAllFilesAccessIntent(context))
+            }.onFailure {
+                mainViewModel.showBanner("Open Android Settings → Apps → File Studio → Allow access to manage all files.")
+            }
+        } else {
+            legacyStoragePermLauncher.launch(
+                arrayOf(
+                    Manifest.permission.READ_EXTERNAL_STORAGE,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE
+                )
+            )
+        }
+    }
+
     val workspacesState by mainViewModel.workspacesState.collectAsStateWithLifecycle()
     val bookmarksState by mainViewModel.bookmarksState.collectAsStateWithLifecycle()
     val aiSessionsState by mainViewModel.aiSessionsState.collectAsStateWithLifecycle()
@@ -248,8 +338,7 @@ private fun FileStudioAppShell(
     val selectedDeptId by mainViewModel.selectedDepartmentId.collectAsStateWithLifecycle()
     val statusBanner by mainViewModel.statusBanner.collectAsStateWithLifecycle()
     val hasUnsavedChanges by mainViewModel.editorHasUnsavedChanges.collectAsStateWithLifecycle()
-    val activeMediaUri by mainViewModel.activeMediaUri.collectAsStateWithLifecycle()
-    val activeMediaTitle by mainViewModel.activeMediaTitle.collectAsStateWithLifecycle()
+    val playbackSnapshot by MediaPlaybackController.state.collectAsStateWithLifecycle()
 
     val workspaces = (workspacesState as? CloudState.Success)?.data.orEmpty()
     val bookmarks = (bookmarksState as? CloudState.Success)?.data.orEmpty()
@@ -257,7 +346,6 @@ private fun FileStudioAppShell(
     val presets = (presetsState as? CloudState.Success)?.data.orEmpty()
     val activeFile = (inspectState as? FileInspectState.Loaded)?.file
 
-    // Handle snackbar banners
     LaunchedEffect(statusBanner) {
         statusBanner?.let {
             snackbarHostState.showSnackbar(it)
@@ -265,11 +353,31 @@ private fun FileStudioAppShell(
         }
     }
 
-    // Handle ACTION_VIEW incoming URI
     LaunchedEffect(incomingUri) {
         if (incomingUri != null) {
-            mainViewModel.openAndInspectUri(incomingUri, persistPermission = false)
-            navigateTo(StudioRoutes.VIEWER_INSPECTOR)
+            val mime = context.contentResolver.getType(incomingUri).orEmpty()
+            val name = incomingUri.lastPathSegment?.substringAfterLast('/') ?: "file"
+            val ext = name.substringAfterLast('.', "").lowercase()
+            when {
+                isMediaFile(mime, ext) -> {
+                    mainViewModel.setActiveMedia(incomingUri, name, mime.takeIf { it.isNotBlank() })
+                    navigateTo(StudioRoutes.PLAYER)
+                }
+                isImageFile(mime, ext) -> {
+                    galleryEntries = listOf(singleImageEntry(incomingUri, name, mime, ext))
+                    galleryInitialIndex = 0
+                    navigateTo(StudioRoutes.PHOTO_GALLERY)
+                }
+                isPdfFile(mime, ext) -> {
+                    activePdfUri = incomingUri
+                    activePdfTitle = name
+                    navigateTo(StudioRoutes.PDF_READER)
+                }
+                else -> {
+                    mainViewModel.openAndInspectUri(incomingUri, persistPermission = false)
+                    navigateTo(StudioRoutes.CLEAN_READER)
+                }
+            }
             onConsumeIncomingUri()
         }
     }
@@ -281,23 +389,128 @@ private fun FileStudioAppShell(
     var pendingTextToPdf by remember { mutableStateOf<Pair<String, String>?>(null) }
     var pendingTextConvert by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     var pendingZipSourceUris by remember { mutableStateOf<List<Pair<String, Uri>>?>(null) }
+    var pendingAttachAiUri by remember { mutableStateOf<String?>(null) }
+    var notificationPrompted by remember { mutableStateOf(false) }
+
+    LaunchedEffect(inspectState, pendingAttachAiUri) {
+        val target = pendingAttachAiUri ?: return@LaunchedEffect
+        val loaded = (inspectState as? FileInspectState.Loaded)?.file ?: return@LaunchedEffect
+        if (loaded.uriString == target) {
+            val snippet = loaded.textContent.ifBlank {
+                "File: ${loaded.displayName} (${loaded.sizeBytes} bytes, MIME: ${loaded.magicResult.detectedMimeType}, SHA-256: ${loaded.sha256Hex})"
+            }
+            aiViewModel.attachTextContext(loaded.displayName, snippet)
+            pendingAttachAiUri = null
+        }
+    }
+
+    val notificationPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) {
+            mainViewModel.showBanner("Enable notifications to see media playback controls on lock screen.")
+        }
+    }
+
+    val ensureNotificationPermissionIfNeeded: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notificationPrompted) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notificationPrompted = true
+                notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    val addFolderTreeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri ->
+        if (treeUri != null) {
+            mainViewModel.addFolderRoot(treeUri)
+        }
+    }
+    val openUriSmart: (Uri, String, String, Boolean) -> Unit = { uri, name, mime, persist ->
+        val resolvedMime = mime.ifBlank { context.contentResolver.getType(uri).orEmpty() }
+        val ext = name.substringAfterLast('.', "").lowercase()
+        when {
+            isMediaFile(resolvedMime, ext) -> {
+                ensureNotificationPermissionIfNeeded()
+                mainViewModel.setActiveMedia(uri, name, resolvedMime.takeIf { it.isNotBlank() })
+                navigateTo(StudioRoutes.PLAYER)
+            }
+            isImageFile(resolvedMime, ext) -> {
+                galleryEntries = listOf(singleImageEntry(uri, name, resolvedMime, ext))
+                galleryInitialIndex = 0
+                navigateTo(StudioRoutes.PHOTO_GALLERY)
+            }
+            isPdfFile(resolvedMime, ext) -> {
+                activePdfUri = uri
+                activePdfTitle = name
+                navigateTo(StudioRoutes.PDF_READER)
+            }
+            else -> {
+                mainViewModel.openAndInspectUri(uri, persistPermission = persist)
+                navigateTo(StudioRoutes.CLEAN_READER)
+            }
+        }
+    }
+
+    val openEntrySmart: (FileEntryItem, List<FileEntryItem>) -> Unit = { entry, siblings ->
+        val uri = Uri.parse(entry.uriString)
+        when {
+            entry.isDirectory -> mainViewModel.openSubfolder(entry)
+            isMediaFile(entry.mimeType, entry.extension) -> {
+                ensureNotificationPermissionIfNeeded()
+                mainViewModel.playMediaFromFolder(entry, siblings)
+                navigateTo(StudioRoutes.PLAYER)
+            }
+            isImageFile(entry.mimeType, entry.extension) -> {
+                val imgs = siblings.filter { !it.isDirectory && isImageFile(it.mimeType, it.extension) }
+                    .ifEmpty { listOf(entry) }
+                galleryEntries = imgs
+                galleryInitialIndex = imgs.indexOfFirst { it.uriString == entry.uriString }.coerceAtLeast(0)
+                navigateTo(StudioRoutes.PHOTO_GALLERY)
+            }
+            isPdfFile(entry.mimeType, entry.extension) -> {
+                activePdfUri = uri
+                activePdfTitle = entry.name
+                navigateTo(StudioRoutes.PDF_READER)
+            }
+            else -> {
+                mainViewModel.openAndInspectUri(uri)
+                navigateTo(StudioRoutes.CLEAN_READER)
+            }
+        }
+    }
 
     val openDocLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            mainViewModel.openAndInspectUri(uri)
-            navigateTo(StudioRoutes.VIEWER_INSPECTOR)
+            val name = uri.lastPathSegment?.substringAfterLast('/') ?: "file"
+            openUriSmart(uri, name, context.contentResolver.getType(uri).orEmpty(), true)
         }
     }
     val openMediaLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            mainViewModel.setActiveMedia(uri, uri.lastPathSegment?.substringAfterLast('/') ?: "Media")
+            ensureNotificationPermissionIfNeeded()
+            val name = uri.lastPathSegment?.substringAfterLast('/') ?: "Media"
+            mainViewModel.setActiveMedia(uri, name)
             navigateTo(StudioRoutes.PLAYER)
+        }
+    }
+    val openSubtitleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val label = uri.lastPathSegment?.substringAfterLast('/') ?: "subtitles.srt"
+            MediaPlaybackController.loadSubtitles(context, uri, label)
+            mainViewModel.showBanner("Loading subtitles from $label…")
         }
     }
     val photoPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
-            mainViewModel.openAndInspectUri(uri, persistPermission = false)
-            navigateTo(StudioRoutes.VIEWER_INSPECTOR)
+            val name = uri.lastPathSegment?.substringAfterLast('/') ?: "Photo"
+            galleryEntries = listOf(singleImageEntry(uri, name, "image/*", "jpg"))
+            galleryInitialIndex = 0
+            navigateTo(StudioRoutes.PHOTO_GALLERY)
         }
     }
     val createDocLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { destUri ->
@@ -325,24 +538,37 @@ private fun FileStudioAppShell(
             }
         }
     }
-    val multiZipPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isNotEmpty()) {
-            pendingZipSourceUris = uris.map { (it.lastPathSegment?.substringAfterLast('/') ?: "file") to it }
-            createDocLauncher.launch("studio_archive.zip")
-        }
-    }
 
-    val isSecondaryScreen = currentRoute !in PrimaryTab.entries.map { it.route }
+    val isFullScreenVideo = currentRoute == StudioRoutes.PLAYER && playbackSnapshot.currentTrack?.isVideo == true
+    val isImmersiveViewer = currentRoute == StudioRoutes.VIEWER_INSPECTOR ||
+        currentRoute == StudioRoutes.PHOTO_GALLERY ||
+        currentRoute == StudioRoutes.PDF_READER ||
+        currentRoute == StudioRoutes.CLEAN_READER ||
+        isFullScreenVideo
+
+    val isSecondaryScreen = currentRoute !in primaryRoutes
+    val showMiniPlayer = playbackSnapshot.currentTrack != null &&
+        currentRoute != StudioRoutes.PLAYER &&
+        !isImmersiveViewer
+
+    // Hierarchical back handling: selection -> folder breadcrumbs -> secondary screen -> full-screen video
+    BackHandler(enabled = selectedUris.isNotEmpty() && currentRoute == StudioRoutes.FILES) {
+        mainViewModel.clearSelection()
+    }
+    BackHandler(enabled = selectedUris.isEmpty() && breadcrumbs.isNotEmpty() && currentRoute == StudioRoutes.FILES) {
+        mainViewModel.navigateUpFolder()
+    }
     if (isSecondaryScreen && currentRoute != StudioRoutes.VIEWER_INSPECTOR) {
         BackHandler { currentRoute = previousRoute }
+    }
+    BackHandler(enabled = isFullScreenVideo && previousRoute != StudioRoutes.PLAYER) {
+        currentRoute = previousRoute
     }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet(
-                drawerContainerColor = MaterialTheme.colorScheme.background
-            ) {
+            ModalDrawerSheet(drawerContainerColor = MaterialTheme.colorScheme.background) {
                 Column(
                     modifier = Modifier
                         .fillMaxHeight()
@@ -359,6 +585,31 @@ private fun FileStudioAppShell(
                     }
                     HorizontalDivider(color = tokens.borderColor, thickness = 2.dp)
                     Spacer(Modifier.height(6.dp))
+                    NavigationDrawerItem(
+                        label = { Text("Files Browser") },
+                        icon = { Icon(Icons.Outlined.Folder, null) },
+                        selected = currentRoute == StudioRoutes.FILES,
+                        onClick = { scope.launch { drawerState.close() }; navigateTo(StudioRoutes.FILES) }
+                    )
+                    NavigationDrawerItem(
+                        label = { Text("Media Player") },
+                        icon = { Icon(Icons.Outlined.PlayCircle, null) },
+                        selected = currentRoute == StudioRoutes.PLAYER,
+                        onClick = { scope.launch { drawerState.close() }; navigateTo(StudioRoutes.PLAYER) }
+                    )
+                    NavigationDrawerItem(
+                        label = { Text("Storage Analyzer") },
+                        icon = { Icon(Icons.Outlined.Storage, null) },
+                        selected = currentRoute == StudioRoutes.STORAGE_ANALYZER,
+                        onClick = { scope.launch { drawerState.close() }; navigateTo(StudioRoutes.STORAGE_ANALYZER) }
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = tokens.borderColor)
+                    NavigationDrawerItem(
+                        label = { Text("Tools Hub") },
+                        icon = { Icon(Icons.Outlined.Build, null) },
+                        selected = currentRoute == StudioRoutes.TOOLS,
+                        onClick = { scope.launch { drawerState.close() }; navigateTo(StudioRoutes.TOOLS) }
+                    )
                     NavigationDrawerItem(
                         label = { Text("Categories (25 Depts)") },
                         icon = { Icon(Icons.Outlined.Category, null) },
@@ -414,7 +665,7 @@ private fun FileStudioAppShell(
                 containerColor = MaterialTheme.colorScheme.background,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 topBar = {
-                    if (currentRoute != StudioRoutes.VIEWER_INSPECTOR) {
+                    if (!isImmersiveViewer) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -435,11 +686,12 @@ private fun FileStudioAppShell(
                             }
                             Text(
                                 text = when (currentRoute) {
-                                    StudioRoutes.HOME -> "File Studio"
                                     StudioRoutes.FILES -> "Files"
-                                    StudioRoutes.CATEGORIES -> "Departments"
                                     StudioRoutes.PLAYER -> "Player"
+                                    StudioRoutes.TOOLS -> "Tools"
                                     StudioRoutes.MORE -> "More"
+                                    StudioRoutes.STORAGE_ANALYZER -> "Storage"
+                                    StudioRoutes.CATEGORIES -> "Departments"
                                     StudioRoutes.SEARCH -> "Search"
                                     StudioRoutes.CONVERTER -> "Converter"
                                     StudioRoutes.AI_ASSISTANT -> "AI Studio"
@@ -469,12 +721,20 @@ private fun FileStudioAppShell(
                     }
                 },
                 bottomBar = {
-                    if (!useRail && currentRoute != StudioRoutes.VIEWER_INSPECTOR) {
+                    if (!useRail && !isImmersiveViewer) {
                         Column {
+                            if (showMiniPlayer) {
+                                MiniPlayerBar(
+                                    snapshot = playbackSnapshot,
+                                    onOpenPlayer = { navigateTo(StudioRoutes.PLAYER) },
+                                    onTogglePlayPause = { MediaPlaybackController.togglePlayPause() },
+                                    onNext = { MediaPlaybackController.playNext() },
+                                    onPrevious = { MediaPlaybackController.playPrevious() },
+                                    onClose = { MediaPlaybackController.stopAndClear(context) }
+                                )
+                            }
                             HorizontalDivider(color = tokens.borderColor, thickness = 2.dp)
-                            NavigationBar(
-                                containerColor = tokens.cardSurface
-                            ) {
+                            NavigationBar(containerColor = tokens.cardSurface) {
                                 PrimaryTab.entries.forEach { tab ->
                                     val selected = currentRoute == tab.route
                                     NavigationBarItem(
@@ -505,9 +765,9 @@ private fun FileStudioAppShell(
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding)
+                        .padding(if (isImmersiveViewer) PaddingValues(0.dp) else innerPadding)
                 ) {
-                    if (useRail && currentRoute != StudioRoutes.VIEWER_INSPECTOR) {
+                    if (useRail && !isImmersiveViewer) {
                         NavigationRail(
                             containerColor = tokens.cardSurface,
                             modifier = Modifier.border(width = 2.dp, color = tokens.borderColor)
@@ -525,150 +785,337 @@ private fun FileStudioAppShell(
                         }
                     }
 
-                    Box(
+                    Column(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxSize()
                             .background(MaterialTheme.colorScheme.background),
-                        contentAlignment = Alignment.TopCenter
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        when (currentRoute) {
-                            StudioRoutes.HOME -> HomeScreen(
-                                recentFiles = recentFiles,
-                                workspaces = workspaces,
-                                bookmarks = bookmarks,
-                                activeJobs = activeJobs,
-                                onPickFile = { openDocLauncher.launch(arrayOf("*/*")) },
-                                onOpenRecent = { uri -> mainViewModel.openAndInspectUri(uri); navigateTo(StudioRoutes.VIEWER_INSPECTOR) },
-                                onOpenCategories = { mainViewModel.selectDepartment(null); navigateTo(StudioRoutes.CATEGORIES) },
-                                onSelectDepartment = { dept -> mainViewModel.selectDepartment(dept); navigateTo(StudioRoutes.CATEGORIES) },
-                                onOpenConverter = { navigateTo(StudioRoutes.CONVERTER) },
-                                onOpenAiStudio = { navigateTo(StudioRoutes.AI_ASSISTANT) },
-                                onOpenWorkspaces = { navigateTo(StudioRoutes.WORKSPACES) },
-                                onOpenJobs = { navigateTo(StudioRoutes.JOBS) }
-                            )
-                            StudioRoutes.FILES -> FilesScreen(
-                                recentFiles = recentFiles,
-                                bookmarks = bookmarks,
-                                defaultGridMode = preferences.defaultViewMode == DefaultViewMode.GRID.token,
-                                onPickDocument = { openDocLauncher.launch(arrayOf("*/*")) },
-                                onPickPhoto = { photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                                onCreateZip = { multiZipPickerLauncher.launch(arrayOf("*/*")) },
-                                onOpenUri = { uri -> mainViewModel.openAndInspectUri(uri); navigateTo(StudioRoutes.VIEWER_INSPECTOR) },
-                                onDeleteRecent = { mainViewModel.clearRecentFile(it) },
-                                onDeleteBookmark = { mainViewModel.deleteBookmark(it) }
-                            )
-                            StudioRoutes.CATEGORIES -> CategoriesScreen(
-                                selectedDepartmentId = selectedDeptId,
-                                onSelectDepartment = { mainViewModel.selectDepartment(it) }
-                            )
-                            StudioRoutes.PLAYER -> PlayerScreen(
-                                mediaUri = activeMediaUri,
-                                mediaTitle = activeMediaTitle,
-                                onPickMedia = { openMediaLauncher.launch(arrayOf("audio/*", "video/*")) }
-                            )
-                            StudioRoutes.MORE -> MoreHubScreen(
-                                userEmail = userEmail,
-                                activeJobCount = activeJobs.size,
-                                onOpenWorkspaces = { navigateTo(StudioRoutes.WORKSPACES) },
-                                onOpenConverter = { navigateTo(StudioRoutes.CONVERTER) },
-                                onOpenAiStudio = { navigateTo(StudioRoutes.AI_ASSISTANT) },
-                                onOpenJobs = { navigateTo(StudioRoutes.JOBS) },
-                                onOpenSearch = { navigateTo(StudioRoutes.SEARCH) },
-                                onOpenSettings = { navigateTo(StudioRoutes.SETTINGS) },
-                                onOpenHelp = { navigateTo(StudioRoutes.HELP_ABOUT) },
-                                onSignOut = onSignOut
-                            )
-                            StudioRoutes.VIEWER_INSPECTOR -> ViewerInspectorScreen(
-                                inspectState = inspectState,
-                                isFavorite = activeFile != null && bookmarks.any { it.uriString == activeFile.uriString && it.favorite },
-                                hasUnsavedChanges = hasUnsavedChanges,
-                                onSetDirty = { mainViewModel.setEditorDirty(it) },
-                                onBack = { currentRoute = previousRoute },
-                                onToggleFavorite = { mainViewModel.toggleBookmarkFavorite(it, bookmarks) },
-                                onOpenInPlayer = { uri, title ->
-                                    mainViewModel.setActiveMedia(uri, title)
-                                    navigateTo(StudioRoutes.PLAYER)
-                                },
-                                onOpenConverter = { navigateTo(StudioRoutes.CONVERTER) },
-                                onSaveEditedCopy = { suggestedName, content ->
-                                    pendingSaveText = content
-                                    createDocLauncher.launch(suggestedName)
-                                },
-                                onExtractArchive = { uri, entry -> mainViewModel.extractArchive(uri, entry) },
-                                onExportPdfPage = { uri, page ->
-                                    pendingPdfPageExport = uri to page
-                                    createDocLauncher.launch("page_${page + 1}.png")
-                                },
-                                onSendToAi = { fileName, snippet ->
-                                    aiViewModel.attachTextContext(fileName, snippet)
-                                    navigateTo(StudioRoutes.AI_ASSISTANT)
-                                },
-                                onRetryPick = { openDocLauncher.launch(arrayOf("*/*")) }
-                            )
-                            StudioRoutes.CONVERTER -> ConverterScreen(
-                                activeFile = activeFile,
-                                presets = presets,
-                                onPickSourceFile = { openDocLauncher.launch(arrayOf("*/*")) },
-                                onExportImage = { src, fmt, q, maxDim ->
-                                    pendingImageExport = Triple(src, fmt, q to maxDim)
-                                    val base = activeFile?.displayName?.substringBeforeLast('.') ?: "converted"
-                                    createDocLauncher.launch("$base.$fmt")
-                                },
-                                onExportPdfToPng = { src, page ->
-                                    pendingPdfPageExport = src to page
-                                    createDocLauncher.launch("exported_page.png")
-                                },
-                                onExportTextToPdf = { text, title ->
-                                    pendingTextToPdf = text to title
-                                    createDocLauncher.launch("${title.substringBeforeLast('.')}.pdf")
-                                },
-                                onExportTextConvert = { content, mode, title ->
-                                    pendingTextConvert = Triple(content, mode, title)
-                                    val ext = when (mode) {
-                                        "JSON -> CSV" -> "csv"
-                                        "CSV -> JSON", "Format JSON", "Minify JSON" -> "json"
-                                        "Markdown -> HTML" -> "html"
-                                        else -> "txt"
+                        Box(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            contentAlignment = Alignment.TopCenter
+                        ) {
+                            when (currentRoute) {
+                                StudioRoutes.FILES -> FileManagerScreen(
+                                    hasAllFilesAccess = hasAllFilesAccess,
+                                    quickFolders = quickFolders,
+                                    deviceSearchQuery = deviceSearchQuery,
+                                    deviceFiles = deviceFiles,
+                                    isLoadingDeviceFiles = isLoadingDeviceFiles,
+                                    showHiddenFiles = showHiddenFiles,
+                                    storageStats = storageStats,
+                                    savedRoots = savedRoots,
+                                    breadcrumbs = breadcrumbs,
+                                    folderEntries = folderEntries,
+                                    isLoadingFolder = isLoadingFolder,
+                                    folderError = folderError,
+                                    sortMode = sortMode,
+                                    smartCategory = smartCategory,
+                                    selectedUris = selectedUris,
+                                    recentFiles = recentFiles,
+                                    bookmarks = bookmarks,
+                                    workspaces = workspaces,
+                                    defaultGridMode = preferences.defaultViewMode == DefaultViewMode.GRID.token,
+                                    onRequestAllFilesAccess = requestAllFilesAccess,
+                                    onOpenQuickFolder = { mainViewModel.openQuickFolder(it) },
+                                    onDeviceSearchChange = { mainViewModel.setDeviceSearchQuery(it) },
+                                    onToggleShowHidden = { mainViewModel.toggleShowHiddenFiles() },
+                                    onRefreshDeviceFiles = { mainViewModel.refreshDeviceFiles() },
+                                    onAddFolderRoot = { addFolderTreeLauncher.launch(null) },
+                                    onRemoveFolderRoot = { mainViewModel.removeFolderRoot(it) },
+                                    onOpenRoot = { mainViewModel.openRoot(it) },
+                                    onOpenSubfolder = { mainViewModel.openSubfolder(it) },
+                                    onNavigateBreadcrumb = { mainViewModel.navigateToBreadcrumb(it) },
+                                    onCloseFolderView = { mainViewModel.closeFolderView() },
+                                    onRefreshFolder = { mainViewModel.refreshCurrentFolder() },
+                                    onSetSortMode = { mainViewModel.setSortMode(it) },
+                                    onSetSmartCategory = { mainViewModel.setSmartCategory(it) },
+                                    onToggleSelect = { mainViewModel.toggleSelection(it) },
+                                    onSelectAllVisible = { mainViewModel.selectAllVisible(it) },
+                                    onClearSelection = { mainViewModel.clearSelection() },
+                                    onCreateFolder = { mainViewModel.createNewFolder(it) },
+                                    onRenameEntry = { entry, newName -> mainViewModel.renameEntry(entry, newName) },
+                                    onDeleteEntries = { mainViewModel.deleteEntries(it) },
+                                    onCopyOrMoveEntries = { entries, root, move ->
+                                        mainViewModel.copyOrMoveEntries(entries, root, move)
+                                    },
+                                    onCopyOrMoveToLocalPath = { entries, destPath, destLabel, move ->
+                                        mainViewModel.copyOrMoveEntriesToLocalPath(entries, destPath, destLabel, move)
+                                    },
+                                    onCompressEntriesToZip = { entries ->
+                                        pendingZipSourceUris = entries.map { it.name to Uri.parse(it.uriString) }
+                                        createDocLauncher.launch("studio_archive.zip")
+                                    },
+                                    onOpenStorageAnalyzer = {
+                                        mainViewModel.refreshStorageStats()
+                                        navigateTo(StudioRoutes.STORAGE_ANALYZER)
+                                    },
+                                    onPickDocument = { openDocLauncher.launch(arrayOf("*/*")) },
+                                    onPickPhoto = {
+                                        photoPickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    },
+                                    onOpenUriInspect = { uri ->
+                                        mainViewModel.openAndInspectUri(uri)
+                                        navigateTo(StudioRoutes.VIEWER_INSPECTOR)
+                                    },
+                                    onOpenEntry = openEntrySmart,
+                                    onOpenUriSmart = { uri, name, mime ->
+                                        openUriSmart(uri, name, mime, false)
+                                    },
+                                    onPlayEntry = { entry, visible ->
+                                        ensureNotificationPermissionIfNeeded()
+                                        mainViewModel.playMediaFromFolder(entry, visible)
+                                        navigateTo(StudioRoutes.PLAYER)
+                                    },
+                                    onOpenConverterForEntry = { uri ->
+                                        mainViewModel.openAndInspectUri(uri)
+                                        navigateTo(StudioRoutes.CONVERTER)
+                                    },
+                                    onSendEntryToAi = { uri ->
+                                        pendingAttachAiUri = uri.toString()
+                                        mainViewModel.openAndInspectUri(uri)
+                                        navigateTo(StudioRoutes.AI_ASSISTANT)
+                                    },
+                                    onToggleFavoriteEntry = { entry ->
+                                        mainViewModel.toggleFavoriteFromEntry(entry, bookmarks)
+                                    },
+                                    onPinUriToWorkspace = { ws, uriStr ->
+                                        mainViewModel.pinActiveFileToWorkspace(ws, uriStr)
+                                    },
+                                    onDeleteRecent = { mainViewModel.clearRecentFile(it) },
+                                    onDeleteBookmark = { mainViewModel.deleteBookmark(it) }
+                                )
+                                StudioRoutes.PLAYER -> PlayerScreen(
+                                    stylePrefs = playerStylePrefs,
+                                    onUpdateSubtitleSize = { opt -> scope.launch { playerPrefsStore.updateSubtitleSize(opt) } },
+                                    onUpdateSubtitleColor = { opt -> scope.launch { playerPrefsStore.updateSubtitleColor(opt) } },
+                                    onUpdateSubtitleOpacity = { alpha -> scope.launch { playerPrefsStore.updateSubtitleBgOpacity(alpha) } },
+                                    onUpdateAspectRatio = { mode -> scope.launch { playerPrefsStore.updateDefaultAspectRatio(mode) } },
+                                    onPickMedia = { openMediaLauncher.launch(arrayOf("audio/*", "video/*")) },
+                                    onPickSubtitle = { openSubtitleLauncher.launch(arrayOf("*/*")) },
+                                    onInspectCurrent = { uri ->
+                                        mainViewModel.openAndInspectUri(uri)
+                                        navigateTo(StudioRoutes.VIEWER_INSPECTOR)
+                                    },
+                                    onBack = { currentRoute = previousRoute }
+                                )
+                                StudioRoutes.PHOTO_GALLERY -> PhotoGalleryScreen(
+                                    images = galleryEntries,
+                                    initialIndex = galleryInitialIndex,
+                                    favoriteUris = bookmarks.filter { it.favorite }.map { it.uriString }.toSet(),
+                                    onBack = { currentRoute = previousRoute },
+                                    onToggleFavorite = { entry -> mainViewModel.toggleFavoriteFromEntry(entry, bookmarks) },
+                                    onInspect = { uri ->
+                                        mainViewModel.openAndInspectUri(uri)
+                                        navigateTo(StudioRoutes.VIEWER_INSPECTOR)
+                                    },
+                                    onConvert = { uri ->
+                                        mainViewModel.openAndInspectUri(uri)
+                                        navigateTo(StudioRoutes.CONVERTER)
+                                    },
+                                    onDelete = { entry ->
+                                        mainViewModel.deleteEntries(listOf(entry))
+                                        val remaining = galleryEntries.filterNot { it.uriString == entry.uriString }
+                                        galleryEntries = remaining
+                                        if (remaining.isEmpty()) currentRoute = previousRoute
+                                    },
+                                    onShowMessage = { mainViewModel.showBanner(it) }
+                                )
+                                StudioRoutes.PDF_READER -> {
+                                    val pdfUri = activePdfUri
+                                    if (pdfUri != null) {
+                                        PdfReaderScreen(
+                                            uri = pdfUri,
+                                            title = activePdfTitle,
+                                            onBack = { currentRoute = previousRoute },
+                                            onExportPagePng = { uri, page ->
+                                                pendingPdfPageExport = uri to page
+                                                createDocLauncher.launch("page_${page + 1}.png")
+                                            },
+                                            onInspect = { uri ->
+                                                mainViewModel.openAndInspectUri(uri)
+                                                navigateTo(StudioRoutes.VIEWER_INSPECTOR)
+                                            },
+                                            onShowMessage = { mainViewModel.showBanner(it) }
+                                        )
+                                    } else {
+                                        LaunchedEffect(Unit) { currentRoute = previousRoute }
                                     }
-                                    createDocLauncher.launch("${title.substringBeforeLast('.')}.$ext")
-                                },
-                                onSavePreset = { n, cat, fmt, q, dim, strip ->
-                                    mainViewModel.savePreset(n, cat, fmt, q, dim, strip)
-                                },
-                                onDeletePreset = { mainViewModel.deletePreset(it) }
+                                }
+                                StudioRoutes.CLEAN_READER -> CleanFileReaderScreen(
+                                    inspectState = inspectState,
+                                    isFavorite = activeFile != null && bookmarks.any { it.uriString == activeFile.uriString && it.favorite },
+                                    onBack = { currentRoute = previousRoute },
+                                    onToggleFavorite = { mainViewModel.toggleBookmarkFavorite(it, bookmarks) },
+                                    onOpenHexInspector = { navigateTo(StudioRoutes.VIEWER_INSPECTOR) },
+                                    onOpenConverter = { navigateTo(StudioRoutes.CONVERTER) },
+                                    onSendToAi = { fileName, snippet ->
+                                        aiViewModel.attachTextContext(fileName, snippet)
+                                        navigateTo(StudioRoutes.AI_ASSISTANT)
+                                    },
+                                    onSaveEditedCopy = { suggestedName, content ->
+                                        pendingSaveText = content
+                                        createDocLauncher.launch(suggestedName)
+                                    },
+                                    onExtractArchive = { uri, entry -> mainViewModel.extractArchive(uri, entry) },
+                                    onShowMessage = { mainViewModel.showBanner(it) }
+                                )
+                                StudioRoutes.TOOLS -> ToolsHubScreen(
+                                    activeJobCount = activeJobs.size,
+                                    onOpenInspectorPicker = { openDocLauncher.launch(arrayOf("*/*")) },
+                                    onOpenConverter = { navigateTo(StudioRoutes.CONVERTER) },
+                                    onOpenCategories = { mainViewModel.selectDepartment(null); navigateTo(StudioRoutes.CATEGORIES) },
+                                    onOpenAiStudio = { navigateTo(StudioRoutes.AI_ASSISTANT) },
+                                    onOpenStorageAnalyzer = {
+                                        mainViewModel.refreshStorageStats()
+                                        navigateTo(StudioRoutes.STORAGE_ANALYZER)
+                                    },
+                                    onOpenWorkspaces = { navigateTo(StudioRoutes.WORKSPACES) },
+                                    onOpenJobs = { navigateTo(StudioRoutes.JOBS) },
+                                    onOpenSearch = { navigateTo(StudioRoutes.SEARCH) }
+                                )
+                                StudioRoutes.STORAGE_ANALYZER -> StorageAnalyzerScreen(
+                                    hasAllFilesAccess = hasAllFilesAccess,
+                                    storageStats = storageStats,
+                                    savedRootCount = savedRoots.size,
+                                    scanState = scanState,
+                                    onStartScan = { threshold -> mainViewModel.startStorageScan(threshold) },
+                                    onCancelScan = { mainViewModel.cancelStorageScan() },
+                                    onOpenFile = { uri ->
+                                        val name = uri.lastPathSegment?.substringAfterLast('/') ?: "file"
+                                        openUriSmart(uri, name, context.contentResolver.getType(uri).orEmpty(), false)
+                                    },
+                                    onDeleteFile = { file, threshold ->
+                                        mainViewModel.deleteScannedFile(file, threshold)
+                                    }
+                                )
+                                StudioRoutes.CATEGORIES -> CategoriesScreen(
+                                    selectedDepartmentId = selectedDeptId,
+                                    onSelectDepartment = { mainViewModel.selectDepartment(it) }
+                                )
+                                StudioRoutes.MORE -> MoreHubScreen(
+                                    userEmail = userEmail,
+                                    activeJobCount = activeJobs.size,
+                                    onOpenWorkspaces = { navigateTo(StudioRoutes.WORKSPACES) },
+                                    onOpenConverter = { navigateTo(StudioRoutes.CONVERTER) },
+                                    onOpenAiStudio = { navigateTo(StudioRoutes.AI_ASSISTANT) },
+                                    onOpenJobs = { navigateTo(StudioRoutes.JOBS) },
+                                    onOpenSearch = { navigateTo(StudioRoutes.SEARCH) },
+                                    onOpenSettings = { navigateTo(StudioRoutes.SETTINGS) },
+                                    onOpenHelp = { navigateTo(StudioRoutes.HELP_ABOUT) },
+                                    onSignOut = onSignOut
+                                )
+                                StudioRoutes.VIEWER_INSPECTOR -> ViewerInspectorScreen(
+                                    inspectState = inspectState,
+                                    isFavorite = activeFile != null && bookmarks.any { it.uriString == activeFile.uriString && it.favorite },
+                                    hasUnsavedChanges = hasUnsavedChanges,
+                                    onSetDirty = { mainViewModel.setEditorDirty(it) },
+                                    onBack = { currentRoute = previousRoute },
+                                    onToggleFavorite = { mainViewModel.toggleBookmarkFavorite(it, bookmarks) },
+                                    onOpenInPlayer = { uri, title ->
+                                        ensureNotificationPermissionIfNeeded()
+                                        mainViewModel.setActiveMedia(uri, title)
+                                        navigateTo(StudioRoutes.PLAYER)
+                                    },
+                                    onOpenConverter = { navigateTo(StudioRoutes.CONVERTER) },
+                                    onSaveEditedCopy = { suggestedName, content ->
+                                        pendingSaveText = content
+                                        createDocLauncher.launch(suggestedName)
+                                    },
+                                    onExtractArchive = { uri, entry -> mainViewModel.extractArchive(uri, entry) },
+                                    onExportPdfPage = { uri, page ->
+                                        pendingPdfPageExport = uri to page
+                                        createDocLauncher.launch("page_${page + 1}.png")
+                                    },
+                                    onSendToAi = { fileName, snippet ->
+                                        aiViewModel.attachTextContext(fileName, snippet)
+                                        navigateTo(StudioRoutes.AI_ASSISTANT)
+                                    },
+                                    onRetryPick = { openDocLauncher.launch(arrayOf("*/*")) }
+                                )
+                                StudioRoutes.CONVERTER -> ConverterScreen(
+                                    activeFile = activeFile,
+                                    presets = presets,
+                                    onPickSourceFile = { openDocLauncher.launch(arrayOf("*/*")) },
+                                    onExportImage = { src, fmt, q, maxDim ->
+                                        pendingImageExport = Triple(src, fmt, q to maxDim)
+                                        val base = activeFile?.displayName?.substringBeforeLast('.') ?: "converted"
+                                        createDocLauncher.launch("$base.$fmt")
+                                    },
+                                    onExportPdfToPng = { src, page ->
+                                        pendingPdfPageExport = src to page
+                                        createDocLauncher.launch("exported_page.png")
+                                    },
+                                    onExportTextToPdf = { text, title ->
+                                        pendingTextToPdf = text to title
+                                        createDocLauncher.launch("${title.substringBeforeLast('.')}.pdf")
+                                    },
+                                    onExportTextConvert = { content, mode, title ->
+                                        pendingTextConvert = Triple(content, mode, title)
+                                        val ext = when (mode) {
+                                            "JSON -> CSV" -> "csv"
+                                            "CSV -> JSON", "Format JSON", "Minify JSON" -> "json"
+                                            "Markdown -> HTML" -> "html"
+                                            else -> "txt"
+                                        }
+                                        createDocLauncher.launch("${title.substringBeforeLast('.')}.$ext")
+                                    },
+                                    onSavePreset = { n, cat, fmt, q, dim, strip ->
+                                        mainViewModel.savePreset(n, cat, fmt, q, dim, strip)
+                                    },
+                                    onDeletePreset = { mainViewModel.deletePreset(it) }
+                                )
+                                StudioRoutes.AI_ASSISTANT -> AiAssistantScreen(
+                                    aiViewModel = aiViewModel,
+                                    aiConsentGranted = preferences.aiConsentGranted,
+                                    savedSessions = aiSessions,
+                                    onGrantAiConsent = {
+                                        mainViewModel.updatePreferences(preferences.copy(aiConsentGranted = true))
+                                    },
+                                    onSaveSession = { title, ctx, mode, p, r, c ->
+                                        mainViewModel.saveAiSessionSummary(title, ctx, mode, p, r, c)
+                                    },
+                                    onDeleteSession = { mainViewModel.deleteAiSession(it) }
+                                )
+                                StudioRoutes.WORKSPACES -> WorkspacesScreen(
+                                    workspaces = workspaces,
+                                    activeFile = activeFile,
+                                    onCreateWorkspace = { n, c, d -> mainViewModel.createWorkspace(n, c, d) },
+                                    onPinActiveFile = { ws, uri -> mainViewModel.pinActiveFileToWorkspace(ws, uri) },
+                                    onDeleteWorkspace = { mainViewModel.deleteWorkspace(it) }
+                                )
+                                StudioRoutes.JOBS -> JobsQueueScreen(jobs = activeJobs)
+                                StudioRoutes.SEARCH -> GlobalSearchScreen(
+                                    recentFiles = recentFiles,
+                                    hasAllFilesAccess = hasAllFilesAccess,
+                                    deviceFiles = deviceFiles,
+                                    onQueryDeviceFiles = { mainViewModel.setDeviceSearchQuery(it) },
+                                    onOpenRecent = { uri ->
+                                        val name = uri.lastPathSegment?.substringAfterLast('/') ?: "file"
+                                        openUriSmart(uri, name, context.contentResolver.getType(uri).orEmpty(), false)
+                                    },
+                                    onSelectDepartment = { dept -> mainViewModel.selectDepartment(dept); navigateTo(StudioRoutes.CATEGORIES) }
+                                )
+                                StudioRoutes.SETTINGS -> SettingsScreen(
+                                    preferences = preferences,
+                                    onUpdatePreferences = { mainViewModel.updatePreferences(it) },
+                                    onClearRecents = { mainViewModel.clearAllRecents() }
+                                )
+                                StudioRoutes.HELP_ABOUT -> HelpAboutScreen()
+                            }
+                        }
+                        if (useRail && showMiniPlayer) {
+                            MiniPlayerBar(
+                                snapshot = playbackSnapshot,
+                                onOpenPlayer = { navigateTo(StudioRoutes.PLAYER) },
+                                onTogglePlayPause = { MediaPlaybackController.togglePlayPause() },
+                                onNext = { MediaPlaybackController.playNext() },
+                                onPrevious = { MediaPlaybackController.playPrevious() },
+                                onClose = { MediaPlaybackController.stopAndClear(context) }
                             )
-                            StudioRoutes.AI_ASSISTANT -> AiAssistantScreen(
-                                aiViewModel = aiViewModel,
-                                aiConsentGranted = preferences.aiConsentGranted,
-                                savedSessions = aiSessions,
-                                onGrantAiConsent = {
-                                    mainViewModel.updatePreferences(preferences.copy(aiConsentGranted = true))
-                                },
-                                onSaveSession = { title, ctx, mode, p, r, c ->
-                                    mainViewModel.saveAiSessionSummary(title, ctx, mode, p, r, c)
-                                },
-                                onDeleteSession = { mainViewModel.deleteAiSession(it) }
-                            )
-                            StudioRoutes.WORKSPACES -> WorkspacesScreen(
-                                workspaces = workspaces,
-                                activeFile = activeFile,
-                                onCreateWorkspace = { n, c, d -> mainViewModel.createWorkspace(n, c, d) },
-                                onPinActiveFile = { ws, uri -> mainViewModel.pinActiveFileToWorkspace(ws, uri) },
-                                onDeleteWorkspace = { mainViewModel.deleteWorkspace(it) }
-                            )
-                            StudioRoutes.JOBS -> JobsQueueScreen(jobs = activeJobs)
-                            StudioRoutes.SEARCH -> GlobalSearchScreen(
-                                recentFiles = recentFiles,
-                                onOpenRecent = { uri -> mainViewModel.openAndInspectUri(uri); navigateTo(StudioRoutes.VIEWER_INSPECTOR) },
-                                onSelectDepartment = { dept -> mainViewModel.selectDepartment(dept); navigateTo(StudioRoutes.CATEGORIES) }
-                            )
-                            StudioRoutes.SETTINGS -> SettingsScreen(
-                                preferences = preferences,
-                                onUpdatePreferences = { mainViewModel.updatePreferences(it) },
-                                onClearRecents = { mainViewModel.clearAllRecents() }
-                            )
-                            StudioRoutes.HELP_ABOUT -> HelpAboutScreen()
                         }
                     }
                 }
@@ -676,3 +1123,34 @@ private fun FileStudioAppShell(
         }
     }
 }
+
+private val MEDIA_EXTS = setOf(
+    "mp3", "wav", "flac", "m4a", "ogg", "aac", "opus",
+    "mp4", "mkv", "webm", "mov", "3gp", "avi", "m4v"
+)
+
+private val IMAGE_EXTS = setOf(
+    "jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif"
+)
+
+private fun isMediaFile(mime: String, ext: String): Boolean =
+    mime.startsWith("audio/") || mime.startsWith("video/") || ext.lowercase() in MEDIA_EXTS
+
+private fun isImageFile(mime: String, ext: String): Boolean =
+    mime.startsWith("image/") || ext.lowercase() in IMAGE_EXTS
+
+private fun isPdfFile(mime: String, ext: String): Boolean =
+    mime.equals("application/pdf", ignoreCase = true) || ext.equals("pdf", ignoreCase = true)
+
+private fun singleImageEntry(uri: Uri, name: String, mime: String, ext: String): FileEntryItem =
+    FileEntryItem(
+        uriString = uri.toString(),
+        documentId = uri.path ?: uri.toString(),
+        treeUriString = "",
+        name = name,
+        mimeType = mime.ifBlank { "image/*" },
+        extension = ext,
+        sizeBytes = 0L,
+        lastModifiedMillis = 0L,
+        isDirectory = false
+    )
