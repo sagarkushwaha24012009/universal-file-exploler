@@ -1,0 +1,184 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isValidWorkspace(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.colorToken in ['CORAL', 'TEAL', 'YELLOW', 'INK'] &&
+        data.description is string && data.description.size() <= 300 &&
+        data.pinnedCount is int && data.pinnedCount >= 0 && data.pinnedCount <= 10000 &&
+        data.itemUris is list && data.itemUris.size() <= 50 &&
+        (data.itemUris.size() == 0 || (data.itemUris[0] is string && data.itemUris[0].size() <= 512)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBookmark(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 160 &&
+        data.extension is string && data.extension.size() <= 24 &&
+        data.mimeType is string && data.mimeType.size() <= 120 &&
+        data.departmentId is string && data.departmentId.size() >= 1 && data.departmentId.size() <= 48 &&
+        data.uriString is string && data.uriString.size() >= 1 && data.uriString.size() <= 1024 &&
+        data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 1099511627776 &&
+        data.sha256Hex is string && data.sha256Hex.size() <= 64 &&
+        data.tags is list && data.tags.size() <= 10 &&
+        (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 40)) &&
+        data.note is string && data.note.size() <= 500 &&
+        data.favorite is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAiSession(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.contextFileName is string && data.contextFileName.size() <= 160 &&
+        data.mode in ['CHAT', 'QUICK', 'DEEP', 'SUMMARIZE', 'CODE', 'VISION', 'IMAGE_GEN'] &&
+        data.lastPrompt is string && data.lastPrompt.size() <= 2000 &&
+        data.lastResponse is string && data.lastResponse.size() <= 8000 &&
+        data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 1000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPreset(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.sourceCategory is string && data.sourceCategory.size() >= 1 && data.sourceCategory.size() <= 40 &&
+        data.targetFormat is string && data.targetFormat.size() >= 1 && data.targetFormat.size() <= 24 &&
+        data.quality is int && data.quality >= 1 && data.quality <= 100 &&
+        data.maxDimensionPx is int && data.maxDimensionPx >= 0 && data.maxDimensionPx <= 16384 &&
+        data.stripMetadata is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.darkModeEnabled is bool &&
+        data.highContrastBorders is bool &&
+        data.defaultViewMode in ['GRID', 'LIST'] &&
+        data.aiConsentGranted is bool &&
+        data.defaultAiMode in ['BALANCED', 'QUICK', 'DEEP'] &&
+        data.stripExifOnExport is bool &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      match /workspaces/{workspaceId} {
+        allow get: if isOwner(userId) && isValidId(workspaceId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(workspaceId) &&
+          incoming().keys().hasAll(['userId', 'name', 'colorToken', 'description', 'pinnedCount', 'itemUris', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'colorToken', 'description', 'pinnedCount', 'itemUris', 'createdAt', 'updatedAt']) &&
+          isValidWorkspace(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(workspaceId) &&
+          isValidWorkspace(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'colorToken', 'description', 'pinnedCount', 'itemUris', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(workspaceId);
+      }
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isOwner(userId) && isValidId(bookmarkId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(bookmarkId) &&
+          incoming().keys().hasAll(['userId', 'displayName', 'extension', 'mimeType', 'departmentId', 'uriString', 'sizeBytes', 'sha256Hex', 'tags', 'note', 'favorite', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'displayName', 'extension', 'mimeType', 'departmentId', 'uriString', 'sizeBytes', 'sha256Hex', 'tags', 'note', 'favorite', 'createdAt', 'updatedAt']) &&
+          isValidBookmark(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(bookmarkId) &&
+          isValidBookmark(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'extension', 'mimeType', 'departmentId', 'uriString', 'sizeBytes', 'sha256Hex', 'tags', 'note', 'favorite', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(bookmarkId);
+      }
+
+      match /aiSessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(sessionId) &&
+          incoming().keys().hasAll(['userId', 'title', 'contextFileName', 'mode', 'lastPrompt', 'lastResponse', 'messageCount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'contextFileName', 'mode', 'lastPrompt', 'lastResponse', 'messageCount', 'createdAt', 'updatedAt']) &&
+          isValidAiSession(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(sessionId) &&
+          isValidAiSession(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'contextFileName', 'mode', 'lastPrompt', 'lastResponse', 'messageCount', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+
+      match /presets/{presetId} {
+        allow get: if isOwner(userId) && isValidId(presetId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(presetId) &&
+          incoming().keys().hasAll(['userId', 'name', 'sourceCategory', 'targetFormat', 'quality', 'maxDimensionPx', 'stripMetadata', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'sourceCategory', 'targetFormat', 'quality', 'maxDimensionPx', 'stripMetadata', 'createdAt', 'updatedAt']) &&
+          isValidPreset(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(presetId) &&
+          isValidPreset(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sourceCategory', 'targetFormat', 'quality', 'maxDimensionPx', 'stripMetadata', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(presetId);
+      }
+
+      match /preferences/{prefId} {
+        allow get: if isOwner(userId) && isValidId(prefId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          prefId == 'default' &&
+          incoming().keys().hasAll(['userId', 'darkModeEnabled', 'highContrastBorders', 'defaultViewMode', 'aiConsentGranted', 'defaultAiMode', 'stripExifOnExport', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'darkModeEnabled', 'highContrastBorders', 'defaultViewMode', 'aiConsentGranted', 'defaultAiMode', 'stripExifOnExport', 'updatedAt']) &&
+          isValidPreferences(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          prefId == 'default' &&
+          isValidPreferences(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['darkModeEnabled', 'highContrastBorders', 'defaultViewMode', 'aiConsentGranted', 'defaultAiMode', 'stripExifOnExport', 'updatedAt']);
+        allow delete: if isOwner(userId) && prefId == 'default';
+      }
+    }
+  }
+}

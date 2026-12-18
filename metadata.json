@@ -1,0 +1,6 @@
+{
+  "name": "File Studio",
+  "description": "Universal file explorer, format inspector, essential media and document viewers, archive browser, converter, and AI file assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

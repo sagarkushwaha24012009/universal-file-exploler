@@ -1,0 +1,1003 @@
+Universal File Studio
+
+One App. One File Ecosystem. Almost Every Digital Format.
+
+Project Name: Universal File Studio
+Platform: Android
+Project Type: Universal File Management, Viewing, Playback, Editing, Conversion & AI Workspace
+Development Approach: Modular, Android-first, scalable architecture
+Primary Language: Kotlin
+UI Framework: Jetpack Compose
+Project Status: Planning & Development
+
+---
+
+1. Project Overview
+
+Universal File Studio is an all-in-one digital file workspace designed to bring almost every commonly used digital file format into a single Android application.
+
+Today, users need multiple applications to open different types of files. One application handles PDFs, another plays videos, another opens audio, another displays 3D models, and others manage documents, archives, code, CAD files, and specialized data.
+
+Universal File Studio aims to eliminate this fragmentation.
+
+The application will allow users to import, identify, preview, open, play, inspect, edit where supported, convert, organize, manage, and share their files from one unified environment.
+
+It is not simply a file manager or media player.
+
+It is a complete file ecosystem.
+
+Core Product Promise
+
+Bring any supported file into one application and access the tools needed to work with it.
+
+The long-term target is approximately 90% coverage of commonly encountered digital formats. This is an engineering target, not a claim that every format will work automatically.
+
+Every format must have a verified compatibility status and clearly defined capabilities.
+
+---
+
+2. Main Objectives
+
+Universal File Studio aims to:
+
+1. Support a wide range of digital file formats.
+2. Identify files using extensions, MIME types, and file signatures where applicable.
+3. Provide appropriate viewers and players.
+4. Display file metadata and technical information.
+5. Support editing for compatible formats.
+6. Convert files between validated formats.
+7. Organize and manage files efficiently.
+8. Support internal, external, and user-authorized cloud storage.
+9. Provide AI-powered file assistance.
+10. Offer a consistent and professional interface.
+11. Work reliably on different Android devices.
+12. Remain modular so new formats and engines can be added over time.
+
+---
+
+3. Core File Capabilities
+
+The application must distinguish between the following capabilities:
+
+Capability| Description
+Identify| Recognize the file and its format
+Metadata| Read file properties and technical information
+Preview| Display a quick representation
+View / Play| Open the actual content
+Inspect| Examine internal structure or properties
+Edit| Modify content when supported
+Convert| Generate another supported format
+Export| Save or share the result
+
+Recognizing a file extension does not mean the application can fully open or edit that file.
+
+Each format must have an accurate capability record.
+
+---
+
+4. Application Departments
+
+The application is organized into 25 major departments.
+
+Department 01 — Core Navigation & Home
+
+- Home dashboard
+- Recent files
+- Favorite files
+- Quick actions
+- File search
+- Category navigation
+- Storage overview
+- Notifications
+- Activity history
+- App overview
+
+Department 02 — Video Experience
+
+- Video player
+- Video library
+- Video information
+- Subtitle management
+- Playback controls
+- Playback speed
+- Aspect ratio controls
+- Video playlists
+- Video thumbnails
+- Video properties
+
+Department 03 — Music & Audio
+
+- Music player
+- Audio library
+- Playlists
+- Audio metadata
+- Equalizer integration
+- Audio waveform
+- Audio trimming where supported
+- Audio recording integration
+- Podcast library
+- Background playback
+
+Department 04 — Streaming & Online Media
+
+- Online media playback
+- Network streams
+- Playlist streams
+- Radio streams
+- Streaming history
+- Network playback status
+- Stream information
+- Subtitle support where available
+
+Department 05 — Images & Photography
+
+- Image viewer
+- Image gallery
+- Slideshow
+- Image metadata
+- EXIF information
+- Image comparison
+- Image cropping
+- Image resizing
+- Image rotation
+- Image conversion
+- RAW image support where compatible
+
+Department 06 — Graphics, Vector & 2D Assets
+
+- SVG viewer
+- Vector graphics
+- Pixel art
+- Sprite viewer
+- Sprite sheet viewer
+- Texture viewer
+- Tilemap viewer
+- 2D animation preview
+- Font viewer
+- Color palette tools
+
+Department 07 — 3D Models & Scenes
+
+- 3D model viewer
+- GLB / glTF support
+- OBJ support where compatible
+- STL viewer
+- PLY viewer
+- Material inspection
+- Texture inspection
+- Lighting controls
+- Model information
+- Scene preview
+- Animation preview where supported
+
+Department 08 — CAD, Architecture & Manufacturing
+
+- CAD file viewer
+- Technical drawing viewer
+- Engineering drawing viewer
+- 3D manufacturing models
+- Assembly inspection
+- BIM viewer where supported
+- Architecture models
+- Point cloud viewer
+- 3D printing file inspection
+- Measurement information
+
+Department 09 — PDF & Documents
+
+- PDF viewer
+- Document preview
+- Text extraction
+- PDF search
+- PDF annotations
+- PDF bookmarks
+- PDF page management
+- OCR integration
+- Document metadata
+- Document comparison
+
+Department 10 — Office & Productivity
+
+- Word document viewer
+- Spreadsheet viewer
+- Presentation viewer
+- CSV viewer
+- Document editor integrations
+- Spreadsheet data inspection
+- Presentation slide preview
+- Office file conversion
+- Document export
+- Printing integration
+
+Department 11 — Code & Structured Data
+
+- Code editor/viewer
+- Syntax highlighting
+- JSON viewer
+- XML viewer
+- YAML viewer
+- TOML viewer
+- Markdown viewer
+- SQL viewer
+- Log viewer
+- CSV data viewer
+- HTML / CSS / JavaScript preview where safe
+
+Department 12 — Developer Projects & Version Control
+
+- Project file browser
+- Git repository inspection
+- Commit history
+- Diff viewer
+- Configuration viewer
+- Dependency information
+- Build log viewer
+- Source code navigation
+- Project metadata
+- Developer utilities
+
+Department 13 — Archives & Disk Images
+
+- ZIP extraction
+- RAR support where licensed and compatible
+- 7Z support where compatible
+- TAR archives
+- GZIP
+- BZIP2
+- XZ
+- ISO inspection
+- Archive creation
+- Archive integrity checks
+
+Department 14 — File Management & Transfer
+
+- File browser
+- Copy
+- Move
+- Rename
+- Delete
+- Restore where supported
+- Multi-file selection
+- Batch operations
+- Duplicate detection
+- Storage analysis
+- File sharing
+- File transfer
+
+Department 15 — Cloud & Network Storage
+
+- Cloud storage connections
+- Remote file browsing
+- Cloud downloads
+- Cloud uploads
+- Synchronization
+- Transfer history
+- Network storage
+- Connection management
+- Conflict handling
+- Cloud authorization
+
+Department 16 — Metadata, Security & Integrity
+
+- File properties
+- File signatures
+- Hash generation
+- Checksum verification
+- Certificate inspection
+- Encryption status
+- File integrity checks
+- Unknown file identification
+- Security information
+- File diagnostics
+
+Department 17 — Scientific & Medical Data
+
+- DICOM viewer where supported
+- GIS data viewer
+- GPS information
+- Weather data
+- Astronomy data
+- Molecular data
+- Chemistry structures
+- Simulation data
+- Scientific tables
+- Technical datasets
+
+This department is intended for file visualization and information access, not medical diagnosis.
+
+Department 18 — Finance, IoT & Specialized Data
+
+- Financial data files
+- Transaction data
+- IoT data
+- Sensor information
+- Device logs
+- Circuit information
+- PCB data
+- Mathematical datasets
+- Specialized structured data
+- Technical reports
+
+Department 19 — Creative & Editing Projects
+
+- Creative project inspection
+- Video editing project metadata
+- Audio project inspection
+- Layered image formats
+- Animation project preview
+- Project asset browsing
+- Font and resource management
+- Timeline information
+- Export information
+- Supported project integrations
+
+Department 20 — Communication & Personal Data
+
+- Chat export viewer
+- Contact file viewer
+- Calendar file viewer
+- Location data
+- QR code tools
+- Barcode tools
+- Email export viewer
+- Personal data inspection
+- Message attachment browsing
+- Data export
+
+Department 21 — Universal Preview & Conversion
+
+- Universal file preview
+- Format identification
+- Conversion center
+- Batch conversion
+- Conversion history
+- Output quality settings
+- Metadata preservation
+- Conversion verification
+- Export management
+- Unsupported format explanation
+
+Department 22 — AI File Assistant
+
+- Ask questions about files
+- Summarize documents
+- Explain file metadata
+- Identify unknown formats
+- Analyze supported images
+- Summarize supported text and documents
+- Explain code
+- Search file contents
+- Recommend compatible viewers
+- Recommend conversion options
+
+AI processing must clearly distinguish between local and cloud processing. User consent is required before sending private files to external AI services.
+
+Department 23 — Settings & Personalization
+
+- General settings
+- Appearance
+- Light mode
+- Dark mode
+- Language
+- Playback settings
+- Viewer preferences
+- Storage preferences
+- Privacy settings
+- AI settings
+- Notification settings
+- Accessibility settings
+
+Department 24 — System States & Support
+
+- Loading screens
+- Empty states
+- Error screens
+- Unsupported format screens
+- Permission screens
+- Storage unavailable screens
+- Large file warnings
+- Low-memory handling
+- Recovery screens
+- Help center
+- Feedback
+- Diagnostics
+
+Department 25 — Advanced Workflows & Tablet
+
+- Tablet layout
+- Foldable layout
+- Landscape layout
+- Dual-pane file management
+- Keyboard shortcuts
+- External display support
+- Advanced batch workflows
+- Multi-file comparison
+- Multi-window support where available
+- Advanced workspace
+
+---
+
+5. Main Navigation
+
+The application should use a combination of bottom navigation and a navigation drawer.
+
+Bottom Navigation
+
+1. Home
+2. Files
+3. Categories
+4. Player
+5. More
+
+Navigation Drawer
+
+- Recent files
+- Favorites
+- Downloads
+- Internal storage
+- External storage
+- Cloud storage
+- Conversion center
+- AI assistant
+- File categories
+- Settings
+- Help and support
+- About
+
+Navigation must remain consistent across all departments.
+
+---
+
+6. Universal File Intelligence Engine
+
+This is the most important technical system in the application.
+
+Every file should pass through a common file-processing pipeline.
+
+File Processing Workflow
+
+1. User selects a file.
+2. Application obtains authorized access to the file URI.
+3. Application reads safe basic file information.
+4. Format detection examines extension, MIME type, and file signature where appropriate.
+5. The format registry identifies available capabilities.
+6. The viewer resolver selects the best available viewer.
+7. The appropriate engine loads the file.
+8. The application displays the content.
+9. Available operations are presented to the user.
+10. Errors and limitations are handled safely.
+
+Format Registry
+
+Every supported format should have a registry entry containing:
+
+- Format name
+- Extensions
+- MIME types
+- Signature information where applicable
+- Category
+- Viewer engine
+- Decoder or renderer
+- Metadata reader
+- Editor availability
+- Conversion availability
+- Dependencies
+- Android compatibility
+- Known limitations
+- Test status
+
+The application must never trust a file extension alone.
+
+---
+
+7. Single Viewer Session
+
+Universal File Studio should maintain one primary active viewer session.
+
+When a user opens a new file, the application replaces the current viewer.
+
+If the current file contains unsaved edits, the application must ask for confirmation before discarding those changes.
+
+The viewer should adapt its controls and layout according to the file category.
+
+---
+
+8. Design System
+
+Design Direction
+
+Refined Memphis-inspired Neo-Brutalism
+
+The interface should feel modern, creative, friendly, technical, and professional.
+
+Color Palette
+
+Color| Hex
+Cream| "#FFF6E9"
+Coral| "#FF5D73"
+Teal| "#2EC4B6"
+Yellow| "#FFBF00"
+Ink Black| "#1D1D1D"
+
+Typography
+
+- Baloo 2: expressive display headings.
+- Nunito: interface and body text.
+- Monospace: code, logs, hashes, and technical information.
+
+Visual Rules
+
+- Strong black borders.
+- Mostly 8–12px corner radii.
+- Selective hard offset shadows.
+- Geometric decorative elements used sparingly.
+- Clear visual hierarchy.
+- Consistent spacing.
+- Readable file previews.
+- Large touch targets.
+
+Avoid:
+
+- Excessive gradients.
+- Glassmorphism.
+- Unnecessary blur.
+- Tiny text.
+- Overcrowded cards.
+- Excessive decorative shapes.
+- Distracting animations.
+
+Technical viewers must prioritize readability over decoration.
+
+Accessibility
+
+- Touch targets of at least 48dp.
+- Scalable text.
+- Screen-reader labels.
+- Accessible contrast.
+- Reduced-motion support.
+- Light and dark themes.
+- Safe-area support.
+
+---
+
+9. Technical Architecture
+
+Primary Technology Stack
+
+Layer| Technology
+Platform| Android
+Language| Kotlin
+UI| Jetpack Compose
+Architecture| Modular Clean Architecture
+Async operations| Coroutines and Flow
+Local database| Room
+Preferences| DataStore
+Media playback| AndroidX Media3
+Background tasks| WorkManager where appropriate
+Storage| Storage Access Framework
+3D rendering| Filament or another validated engine
+Testing| Android testing tools
+
+All third-party libraries must be evaluated for licensing, maintenance, security, Android compatibility, and performance.
+
+Architecture Layers
+
+Presentation Layer
+
+- Compose screens
+- Navigation
+- Components
+- ViewModels
+- UI state
+
+Domain Layer
+
+- Format detection
+- File capability resolution
+- Viewer resolution
+- Conversion orchestration
+- File operations
+- Search
+- AI orchestration
+
+Data Layer
+
+- File metadata
+- Recent history
+- Favorites
+- Preferences
+- Database
+- Conversion history
+
+Engine Layer
+
+- Video engine
+- Audio engine
+- Image engine
+- Document engine
+- 2D engine
+- 3D engine
+- CAD engine
+- Archive engine
+- Scientific data engines
+- Conversion engines
+- AI integrations
+
+Integration Layer
+
+- Android system APIs
+- Storage providers
+- External libraries
+- Cloud APIs
+- Network services
+
+Each engine must remain modular. A failure in one viewer must not crash the entire application.
+
+---
+
+10. Android Storage Strategy
+
+The application must follow modern Android storage restrictions.
+
+Use:
+
+- Storage Access Framework.
+- Content URIs.
+- Persistable URI permissions where appropriate.
+- MediaStore for suitable media collections.
+- Scoped storage.
+- User-authorized access to external storage.
+
+Do not assume every file has a directly accessible filesystem path.
+
+Do not request broad permissions unless genuinely necessary.
+
+---
+
+11. Performance Strategy
+
+Universal File Studio may encounter extremely large and complex files.
+
+Performance is a core requirement.
+
+The application should implement:
+
+- Progressive loading.
+- Lazy rendering.
+- Thumbnail caching.
+- Memory-aware rendering.
+- Background processing.
+- File operation cancellation.
+- Large-file handling.
+- Resource limits.
+- Low-memory fallbacks.
+- Efficient database queries.
+- Lifecycle-aware processing.
+
+Never load an entire large file into memory without a clear technical reason.
+
+Optional advanced engines should be loaded only when needed.
+
+---
+
+12. Privacy & Security
+
+The application must protect user files and information.
+
+Requirements:
+
+1. Request only necessary permissions.
+2. Process files locally whenever possible.
+3. Clearly disclose cloud processing.
+4. Obtain consent before uploading files to AI providers.
+5. Protect authentication tokens.
+6. Avoid exposing private file paths in logs.
+7. Handle malformed files safely.
+8. Apply resource limits to parsers.
+9. Never execute unknown files automatically.
+10. Never bypass encryption or access controls.
+11. Clearly explain unsupported or protected formats.
+12. Allow users to disconnect cloud services.
+
+---
+
+13. Conversion System
+
+The conversion engine should be modular.
+
+Each conversion must specify:
+
+- Supported input format
+- Supported output format
+- Required engine
+- Conversion settings
+- Quality options
+- Metadata preservation
+- Output location
+- Progress
+- Cancellation
+- Validation status
+
+The application must not show a conversion option unless a compatible conversion engine exists.
+
+After conversion, verify that the output file was successfully created and can be read.
+
+---
+
+14. AI Assistant System
+
+The AI assistant should help users understand and work with files.
+
+Example commands:
+
+- "Explain this PDF."
+- "Summarize this document."
+- "What format is this file?"
+- "Find all images in this folder."
+- "Explain this JSON file."
+- "What can I do with this file?"
+- "Recommend a compatible conversion format."
+
+AI should not claim to inspect file contents that it has not actually received or processed.
+
+The application should display whether a task uses local AI or an external provider.
+
+---
+
+15. Development Roadmap
+
+Development must happen in controlled phases.
+
+Phase 0 — Research & Foundation
+
+- Inspect project workspace.
+- Finalize requirements.
+- Confirm architecture.
+- Create format registry.
+- Create compatibility strategy.
+- Establish design tokens.
+- Create development roadmap.
+
+Phase 1 — Application Foundation
+
+- Project setup.
+- App structure.
+- Splash screen.
+- Onboarding.
+- Permissions.
+- Home screen.
+- Navigation.
+- Themes.
+- Shared components.
+
+Phase 2 — File Infrastructure
+
+- File picker.
+- Storage access.
+- File identification.
+- Format registry.
+- Metadata extraction.
+- Recent files.
+- Favorites.
+- Search.
+- Viewer resolver.
+
+Phase 3 — Essential Viewers
+
+- Images.
+- PDF.
+- Text.
+- Common documents.
+- Video.
+- Audio.
+- Archives.
+- JSON.
+- XML.
+- CSV.
+- Markdown.
+
+Phase 4 — Advanced Viewers
+
+- 2D assets.
+- 3D models.
+- CAD.
+- Developer formats.
+- Scientific formats.
+- Specialized data.
+
+Phase 5 — File Operations
+
+- Copy.
+- Move.
+- Rename.
+- Delete.
+- Restore where supported.
+- Batch operations.
+- Compression.
+- Extraction.
+- Conversion.
+- Sharing.
+
+Phase 6 — AI & Cloud
+
+- AI assistant.
+- File summaries.
+- File analysis.
+- Cloud integrations.
+- Remote browsing.
+- Synchronization.
+
+Phase 7 — Advanced Experience
+
+- Tablet support.
+- Foldable support.
+- Accessibility.
+- Performance optimization.
+- Advanced workflows.
+
+Phase 8 — Testing & Release
+
+- Unit testing.
+- Integration testing.
+- Real-file testing.
+- UI testing.
+- Performance testing.
+- Security review.
+- Compatibility review.
+- Release preparation.
+
+---
+
+16. Screen Design Requirements
+
+The project includes a large screen inventory covering all 25 departments.
+
+The design goal is approximately 500 unique screen and state design prompts.
+
+Every screen must:
+
+- Belong to a defined department.
+- Have a clear purpose.
+- Follow the global design system.
+- Use consistent navigation.
+- Include relevant actions.
+- Include loading, empty, and error states where applicable.
+- Adapt to Android phone screens.
+- Support tablets and foldables where appropriate.
+- Use reusable components.
+
+Do not create duplicate screens merely to increase the screen count.
+
+UI reference designs should be developed category by category in Canva, with editable designs preferred.
+
+---
+
+17. Documentation Structure
+
+The project should maintain the following documentation:
+
+UniversalFileStudio/
+│
+├── README.md
+├── MASTER_PROJECT_PROMPT.md
+│
+├── docs/
+│   ├── PRODUCT_REQUIREMENTS.md
+│   ├── ARCHITECTURE.md
+│   ├── DESIGN_SYSTEM.md
+│   ├── FORMAT_COMPATIBILITY.md
+│   ├── VIEWER_MODULES.md
+│   ├── DATABASE_SCHEMA.md
+│   ├── SECURITY_AND_PRIVACY.md
+│   ├── PERFORMANCE_PLAN.md
+│   ├── DEVELOPMENT_ROADMAP.md
+│   ├── DEVELOPMENT_STATUS.md
+│   ├── TESTING_REPORT.md
+│   ├── KNOWN_LIMITATIONS.md
+│   └── CHANGELOG.md
+│
+├── app/
+│
+├── core/
+│
+├── features/
+│
+├── engines/
+│
+├── data/
+│
+└── testing/
+
+The final folder structure may change as the implementation evolves. Keep documentation synchronized with the actual codebase.
+
+---
+
+18. Quality Standards
+
+A feature is not complete simply because its screen looks finished.
+
+A Screen Is Complete When:
+
+- The screen is implemented.
+- Navigation works.
+- Controls perform real actions.
+- UI states are handled.
+- Accessibility is considered.
+- The screen has been tested.
+
+A Viewer Is Complete When:
+
+- Real files can be opened.
+- The content renders correctly.
+- Relevant controls work.
+- Metadata is accurate.
+- Errors are handled safely.
+- Performance is acceptable.
+
+A Converter Is Complete When:
+
+- The input is validated.
+- The output is generated.
+- The output is verified.
+- Failures are handled.
+- The user can access the result.
+
+Never use fake functionality to make the application appear complete.
+
+---
+
+19. AI Development Agent Instructions
+
+Any AI coding agent working on this project must follow these rules:
+
+1. Inspect the existing workspace before making changes.
+2. Read all project documentation first.
+3. Never assume that the project folder is empty.
+4. Never overwrite existing working code without inspection.
+5. Preserve working features.
+6. Follow the established architecture.
+7. Use reusable components.
+8. Keep viewer engines independent.
+9. Verify library compatibility and licensing.
+10. Test with real sample files.
+11. Avoid fake buttons and placeholder functionality.
+12. Document limitations honestly.
+13. Update development status after every phase.
+14. Report completed and incomplete features separately.
+15. Ask before destructive project-level operations.
+
+When a requested format cannot be supported, explain the limitation and propose a practical alternative.
+
+---
+
+20. First Development Task
+
+Before writing large amounts of code, the development agent must:
+
+1. Inspect the project directory.
+2. Identify the existing framework and source code.
+3. Read this README and the master project prompt.
+4. Identify missing documentation.
+5. Prepare the proposed architecture.
+6. Prepare the format compatibility registry.
+7. Establish the initial design system.
+8. Create a phase-by-phase implementation plan.
+9. Report risks, dependencies, and technical limitations.
+
+Do not begin implementing all 25 departments simultaneously.
+
+Build and validate the foundation first.
+
+---
+
+21. Final Vision
+
+Universal File Studio should become a unified environment where users can work with documents, images, videos, audio, code, archives, 2D assets, 3D models, CAD files, scientific data, and many other digital formats.
+
+The goal is not to claim that every file in existence is supported.
+
+The goal is to build a reliable, extensible system that supports as many real-world formats as technically possible, with honest compatibility information and useful functionality.
+
+One application. One workspace. One connected file ecosystem.
+
+UNIVERSAL FILE STUDIO — YOUR DIGITAL FILE WORLD, IN ONE PLACE.
