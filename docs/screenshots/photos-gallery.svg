@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="720" viewBox="0 0 360 720" role="img" aria-label="Placeholder slot for Photos Gallery screenshot">
+  <rect x="8" y="8" width="344" height="704" rx="28" fill="#000000" opacity="0.35"/>
+  <rect x="0" y="0" width="348" height="708" rx="28" fill="#141414" stroke="#2EC4B6" stroke-width="5"/>
+  <rect x="124" y="22" width="100" height="10" rx="5" fill="#E8DFD1" opacity="0.22"/>
+  <rect x="44" y="160" width="260" height="120" rx="18" fill="#2EC4B6" stroke="#FFF6E9" stroke-width="4"/>
+  <circle cx="136" cy="202" r="12" fill="#FFF6E9" stroke="#1D1D1D" stroke-width="3"/>
+  <path d="M114 252 l34 -36 l24 26 l18 -20 l32 30 z" fill="#FFF6E9" stroke="#1D1D1D" stroke-width="3" stroke-linejoin="round"/>
+  <text x="174" y="348" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="800" fill="#FFF6E9">Photos Gallery</text>
+  <text x="174" y="378" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" fill="#C5BCB0">Swipe · Pinch zoom · Rotate · EXIF</text>
+  <rect x="54" y="424" width="240" height="58" rx="12" fill="#1F1F1F" stroke="#2EC4B6" stroke-width="2.5" stroke-dasharray="7 5"/>
+  <text x="174" y="450" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="#2EC4B6">SCREENSHOT SLOT</text>
+  <text x="174" y="470" text-anchor="middle" font-family="monospace" font-size="11" fill="#C5BCB0">1080 × 2400 (9:16 PNG)</text>
+  <text x="174" y="646" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#C5BCB0">docs/screenshots/photos-gallery.png</text>
+</svg>

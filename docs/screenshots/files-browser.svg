@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="720" viewBox="0 0 360 720" role="img" aria-label="Placeholder slot for Files Browser screenshot">
+  <rect x="8" y="8" width="344" height="704" rx="28" fill="#1D1D1D"/>
+  <rect x="0" y="0" width="348" height="708" rx="28" fill="#FFF6E9" stroke="#1D1D1D" stroke-width="5"/>
+  <rect x="124" y="22" width="100" height="10" rx="5" fill="#1D1D1D" opacity="0.18"/>
+  <rect x="44" y="160" width="260" height="120" rx="18" fill="#FF5D73" stroke="#1D1D1D" stroke-width="4"/>
+  <rect x="52" y="168" width="260" height="120" rx="18" fill="#1D1D1D" opacity="0.15"/>
+  <path d="M138 205 h34 l10 12 h38 a8 8 0 0 1 8 8 v32 a8 8 0 0 1 -8 8 h-82 a8 8 0 0 1 -8 -8 v-44 a8 8 0 0 1 8 -8 z" fill="#FFF6E9" stroke="#1D1D1D" stroke-width="4" stroke-linejoin="round"/>
+  <text x="174" y="348" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="800" fill="#1D1D1D">Files Browser</text>
+  <text x="174" y="378" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" fill="#524D47">Quick folders · Search · Batch ops</text>
+  <rect x="54" y="424" width="240" height="58" rx="12" fill="#FFFFFF" stroke="#1D1D1D" stroke-width="3" stroke-dasharray="7 5"/>
+  <text x="174" y="450" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="#1D1D1D">SCREENSHOT SLOT</text>
+  <text x="174" y="470" text-anchor="middle" font-family="monospace" font-size="11" fill="#524D47">1080 × 2400 (9:16 PNG)</text>
+  <text x="174" y="646" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#524D47">docs/screenshots/files-browser.png</text>
+</svg>
